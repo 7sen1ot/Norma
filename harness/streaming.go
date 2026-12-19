@@ -51,13 +51,22 @@ func (e *streamExec) ping() {
 
 // add registers a completed tool_use block and tries to start it.
 func (e *streamExec) add(block llm.ContentBlock) {
-	e.mu.Lock()
-	safe := false
+	entry := &tracked{block: block}
 	if t, ok := e.l.in.Tools.Get(block.Name); ok {
-		safe = t.IsConcurrencySafe(block.Input)
+		canonical, err := tool.PrepareInput(t, block.Input)
+		if err != nil {
+			entry.status = stCompleted
+			entry.result = llm.ToolResultText(block.ID, "Error: invalid tool input: "+err.Error(), true)
+		} else {
+			entry.safe = t.IsConcurrencySafe(canonical)
+		}
 	}
-	e.tools = append(e.tools, &tracked{block: block, safe: safe})
+	e.mu.Lock()
+	e.tools = append(e.tools, entry)
 	e.mu.Unlock()
+	if entry.status == stCompleted {
+		e.ping()
+	}
 	e.processQueue()
 }
 
@@ -96,7 +105,7 @@ func (e *streamExec) processQueue() {
 func (e *streamExec) run(t *tracked) {
 	e.l.sem <- struct{}{} // bound concurrent tool execution
 	defer func() { <-e.l.sem }()
-	res, extra := e.l.execOne(t.block, func(p tool.ProgressInfo) {
+	res, extra := e.l.execOne(t.block, t.safe, func(p tool.ProgressInfo) {
 		e.mu.Lock()
 		t.prog = append(t.prog, p.Message)
 		e.mu.Unlock()

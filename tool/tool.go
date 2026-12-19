@@ -41,7 +41,8 @@ type ToolContext struct {
 	// process environment, so these override inherited values. Empty = inherit
 	// unchanged. Used e.g. to route child-command HTTP through a proxy + trust a
 	// CA, without affecting the agent's own process.
-	Env []string
+	Env           []string
+	OriginalInput json.RawMessage
 }
 
 func (tc *ToolContext) progress(msg string) {
@@ -96,14 +97,15 @@ type CoreTool interface {
 // Spec declares a tool. Build fills unset behavioral fields with fail-closed
 // defaults (FR-04.2): not read-only, not concurrency-safe, requires approval.
 type Spec struct {
-	Name        string
-	Description string
-	Prompt      string
-	Schema      map[string]any
-	ReadOnly    func(json.RawMessage) bool
-	Concurrent  func(json.RawMessage) bool
-	Permissions func(ctx context.Context, input json.RawMessage, pc permission.Context) permission.Decision
-	Run         func(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error)
+	Name         string
+	Description  string
+	Prompt       string
+	Schema       map[string]any
+	PrepareInput func(json.RawMessage) (json.RawMessage, error)
+	ReadOnly     func(json.RawMessage) bool
+	Concurrent   func(json.RawMessage) bool
+	Permissions  func(ctx context.Context, input json.RawMessage, pc permission.Context) permission.Decision
+	Run          func(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error)
 
 	// RawInput hands Run whatever the model produced, skipping the schema check
 	// the harness otherwise applies first.
@@ -129,6 +131,16 @@ func (t *builtTool) Name() string                { return t.spec.Name }
 func (t *builtTool) Description() string         { return t.spec.Description }
 func (t *builtTool) Prompt() string              { return t.spec.Prompt }
 func (t *builtTool) InputSchema() map[string]any { return t.spec.Schema }
+
+func (t *builtTool) PrepareInput(input json.RawMessage) (json.RawMessage, error) {
+	if t.spec.PrepareInput != nil {
+		return t.spec.PrepareInput(input)
+	}
+	if t.spec.RawInput {
+		return input, nil
+	}
+	return input, ValidateInput(t.spec.Schema, input)
+}
 
 // AcceptsRawInput reports whether this tool parses its own arguments.
 //

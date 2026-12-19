@@ -219,54 +219,102 @@ func NewSearchExtraTools(reg *Registry, deferred []string) CoreTool {
 // validated before the call. unlock may be nil (then every registry tool is
 // callable — no gating).
 func NewExecuteExtraTool(reg *Registry, unlock *UnlockSet) CoreTool {
-	return Build(Spec{
-		Name: ExecuteExtraToolName,
-		Description: "Invoke a deferred tool discovered via " + SearchExtraToolsName +
-			". tool_name is the deferred tool's exact name; params must match its schema.",
-		Schema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"tool_name": map[string]any{
-					"type":        "string",
-					"description": "Exact name of the deferred tool (from " + SearchExtraToolsName + " / <available-deferred-tools>).",
-				},
-				"params": map[string]any{
-					"type":        "object",
-					"description": "Parameters for the tool, matching its schema.",
-				},
-			},
-			"required": []any{"tool_name"},
+	schema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"tool_name": map[string]any{"type": "string", "description": "Exact name from SearchExtraTools or available-deferred-tools."},
+			"params":    map[string]any{"type": "object", "description": "Parameters matching the target tool schema."},
 		},
-		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
-			return permission.Allowed()
-		},
-		Run: func(ctx context.Context, in json.RawMessage, tc *ToolContext) (Result, error) {
-			var args struct {
-				ToolName string          `json:"tool_name"`
-				Params   json.RawMessage `json:"params"`
+		"required": []any{"tool_name"},
+	}
+	resolve := func(input json.RawMessage) (map[string]json.RawMessage, CoreTool, json.RawMessage, error) {
+		fields, err := decodeInputObject(input)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for key := range fields {
+			if key != "tool_name" && key != "params" {
+				return nil, nil, nil, fmt.Errorf("unknown ExecuteExtraTool field %q", key)
 			}
-			if err := json.Unmarshal(in, &args); err != nil {
+		}
+		var name string
+		if json.Unmarshal(fields["tool_name"], &name) != nil || name == "" || strings.TrimSpace(name) != name {
+			return nil, nil, nil, fmt.Errorf("tool_name must be an exact non-empty tool name")
+		}
+		if name == ExecuteExtraToolName || name == SearchExtraToolsName {
+			return nil, nil, nil, fmt.Errorf("call %s directly instead of nesting it", name)
+		}
+		t, ok := reg.Get(name)
+		if !ok {
+			return nil, nil, nil, fmt.Errorf("unknown tool %q", name)
+		}
+		params := fields["params"]
+		if len(params) == 0 {
+			params = json.RawMessage("{}")
+		}
+		return fields, t, params, nil
+	}
+	prepare := func(input json.RawMessage) (json.RawMessage, error) {
+		fields, target, params, err := resolve(input)
+		if err != nil {
+			return nil, err
+		}
+		params, err = PrepareInput(target, params)
+		if err != nil {
+			return nil, fmt.Errorf("invalid params for %s: %w", target.Name(), err)
+		}
+		fields["params"] = params
+		canonical, err := json.Marshal(fields)
+		if err != nil {
+			return nil, err
+		}
+		return canonical, ValidateInput(schema, canonical)
+	}
+	return Build(Spec{
+		Name:        ExecuteExtraToolName,
+		Description: "Invoke an unlocked deferred tool discovered via " + SearchExtraToolsName + ". Arguments are prepared and validated using the target tool's own contract.",
+		Schema:      schema, PrepareInput: prepare,
+		ReadOnly: func(input json.RawMessage) bool {
+			_, target, params, err := resolve(input)
+			return err == nil && target.IsReadOnly(params)
+		},
+		Permissions: func(ctx context.Context, input json.RawMessage, pc permission.Context) permission.Decision {
+			fields, target, params, err := resolve(input)
+			if err != nil {
+				return permission.Denied(err.Error())
+			}
+			if unlock != nil && !unlock.Has(target.Name()) {
+				return permission.Denied("tool " + target.Name() + " is not unlocked in this session")
+			}
+			decision := permission.Evaluate(ctx, permission.Request{
+				ToolName: target.Name(), Input: params, IsReadOnly: target.IsReadOnly(params),
+				ToolDecision: target.CheckPermissions(ctx, params, pc), Ctx: pc,
+				Ask: func(context.Context, string, json.RawMessage, permission.Context) permission.Decision {
+					return permission.AskUser("approve deferred tool " + target.Name() + "?")
+				},
+			})
+			if len(decision.UpdatedInput) > 0 {
+				fields["params"] = decision.UpdatedInput
+				decision.UpdatedInput, err = json.Marshal(fields)
+				if err != nil {
+					return permission.Denied(err.Error())
+				}
+			}
+			return decision
+		},
+		Run: func(ctx context.Context, input json.RawMessage, tc *ToolContext) (Result, error) {
+			canonical, err := prepare(input)
+			if err != nil {
 				return Errorf("Error: " + err.Error()), nil
 			}
-			if args.ToolName == "" {
-				return Errorf("Error: tool_name is required"), nil
+			_, target, params, err := resolve(canonical)
+			if err != nil {
+				return Errorf("Error: " + err.Error()), nil
 			}
-			t, ok := reg.Get(args.ToolName)
-			if !ok {
-				return Errorf("Error: unknown tool " + args.ToolName), nil
+			if unlock != nil && !unlock.Has(target.Name()) {
+				return Errorf("Error: tool " + target.Name() + " is not unlocked in this session"), nil
 			}
-			if unlock != nil && !unlock.Has(args.ToolName) {
-				return Errorf("Error: tool " + args.ToolName +
-					" is not unlocked in this session — load the skill that provides it first."), nil
-			}
-			params := args.Params
-			if len(params) == 0 {
-				params = json.RawMessage("{}")
-			}
-			if err := ValidateInput(t.InputSchema(), params); err != nil {
-				return Errorf("Error: invalid params for " + args.ToolName + ": " + err.Error()), nil
-			}
-			return t.Call(ctx, params, tc)
+			return target.Call(ctx, params, tc)
 		},
 	})
 }

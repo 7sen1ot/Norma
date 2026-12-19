@@ -92,27 +92,32 @@ func Evaluate(ctx context.Context, req Request) Decision {
 	if req.ToolDecision.Behavior == Deny {
 		return req.ToolDecision
 	}
+	allowed := Allowed()
+	// Keep an explicitly allowed rewrite for the harness to validate and reauthorize.
+	if req.ToolDecision.Behavior == Allow {
+		allowed.UpdatedInput = req.ToolDecision.UpdatedInput
+	}
 
 	// Stage 2 — mode short-circuits.
 	switch req.Ctx.Mode {
 	case ModeBypass:
-		return Allowed()
+		return allowed
 	case ModePlan:
 		if !req.IsReadOnly {
 			return Denied("denied: plan mode permits read-only tools only")
 		}
-		return Allowed()
+		return allowed
 	}
 
 	// Stage 3 — allow rules and mode-based auto-allows.
 	if matchRule(req.Ctx.Allowed, req.ToolName) {
-		return Allowed()
+		return allowed
 	}
 	if req.Ctx.Mode == ModeAcceptEdits && editTools[req.ToolName] {
-		return Allowed()
+		return allowed
 	}
 	if req.IsReadOnly {
-		return Allowed()
+		return allowed
 	}
 	if req.ToolDecision.Behavior == Allow {
 		return req.ToolDecision
