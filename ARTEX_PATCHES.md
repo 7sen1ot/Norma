@@ -17,6 +17,8 @@ Go `replace` directive. Do not depend on a moving branch or modify the module ca
 - `tool/deferred.go` applies the target tool's preparation and permission rules.
 - `permission/permission.go` preserves rewrites from explicit tool-level Allow
   decisions on shortcut allows. Deny priority and approval requirements stay intact.
+- `harness/rawinput_test.go` adapts its existing helper to the concurrency-check
+  argument; the test assertions are unchanged.
 
 Tools without the optional capability retain schema validation and `RawInput`
 behavior. Permission and hook rewrites must stabilize within a bounded number of
