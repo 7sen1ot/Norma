@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/7sen1ot/Norma/llm"
 )
 
 func TestRecordAndLoadRoundTrip(t *testing.T) {

@@ -25,7 +25,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Autumn-27/norma/llm"
+	"github.com/7sen1ot/Norma/llm"
 )
 
 // Summarizer condenses messages into a digest. Injected so the host controls

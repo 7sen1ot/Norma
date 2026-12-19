@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Autumn-27/norma/permission"
+	"github.com/7sen1ot/Norma/permission"
 )
 
 // Option is one selectable choice for an AskUserQuestion.

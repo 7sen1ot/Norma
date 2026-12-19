@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/tool"
+	"github.com/7sen1ot/Norma/permission"
+	"github.com/7sen1ot/Norma/tool"
 )
 
 // Tools returns the RecallMemory and RecordMemory tools bound to a store.

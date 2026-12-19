@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Autumn-27/norma/permission"
+	"github.com/7sen1ot/Norma/permission"
 )
 
 // TodoStatus is the state of a todo item.

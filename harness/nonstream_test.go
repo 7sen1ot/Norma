@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/tool"
+	"github.com/7sen1ot/Norma/llm"
+	"github.com/7sen1ot/Norma/permission"
+	"github.com/7sen1ot/Norma/tool"
 )
 
 // scriptedSyncModel drives the loop's non-streaming path (QueryInput.NonStreaming

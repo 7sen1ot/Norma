@@ -3,10 +3,10 @@ package agentcore
 import (
 	"testing"
 
-	"github.com/Autumn-27/norma/compaction"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/tool"
+	"github.com/7sen1ot/Norma/compaction"
+	"github.com/7sen1ot/Norma/harness"
+	"github.com/7sen1ot/Norma/llm"
+	"github.com/7sen1ot/Norma/tool"
 )
 
 // noa is opt-in: a host that never calls noaadapter.Enable must get exactly the

@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/tool"
+	"github.com/7sen1ot/Norma/llm"
+	"github.com/7sen1ot/Norma/permission"
+	"github.com/7sen1ot/Norma/tool"
 )
 
 // execOne resolves, permission-checks, and runs a single tool call, returning a

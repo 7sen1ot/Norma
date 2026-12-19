@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/tool"
+	"github.com/7sen1ot/Norma/tool"
 )
 
 func TestSaveScanReadRelevant(t *testing.T) {

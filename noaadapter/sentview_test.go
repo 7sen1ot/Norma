@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/noa"
-	"github.com/Autumn-27/norma/tool"
+	"github.com/7sen1ot/Norma/llm"
+	"github.com/7sen1ot/Norma/noa"
+	"github.com/7sen1ot/Norma/tool"
 )
 
 // Every pressure decision noa makes keys off ONE number: the token count View
